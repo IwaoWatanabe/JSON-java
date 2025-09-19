@@ -1,4 +1,12 @@
 
+buildscript {
+println "gradle version: " + gradle.gradleVersion
+println "JDK: " + System.getProperty("java.home")
+}
+
+plugins {
+id 'maven-publish'
+}
 
 def sourceEncoding = 'utf-8'
 def documentEncoding = 'utf-8'
@@ -6,6 +14,7 @@ def env = System.env
 def gver = gradle.gradleVersion
 def osname = System.getProperty('os.name').toLowerCase()
 def osarch = System.getProperty("os.arch")
+def userHome = System.getProperty("user.home")
 
 allprojects {
 apply plugin: 'java'
@@ -71,6 +80,7 @@ javadoc {
   classpath = sourceSets.main.compileClasspath
   options.charSet = documentEncoding
   options.encoding = sourceEncoding
+  options.source = "1.5"
   if (env.DEBUG != null) options.memberLevel = JavadocMemberLevel.PACKAGE
   options.addStringOption('Xdoclint:none', '-quiet')
     if (env.JDK6_HOME != null) executable = file("${env.JDK6_HOME}/bin/javadoc.exe")
@@ -98,16 +108,81 @@ from configurations.compile
 into "lib" 
 }}
 
+project(':json-org4') {
+description 'A reference implementation of a JSON package in Java.'
+version = '1.4.0'
+sourceCompatibility = '1.4'
+dependencies{
+  testCompile group: 'junit', name: 'junit', version: '3.+'
+}
+
+publishing {
+publications {
+  mavenJava4(MavenPublication) {
+    from components.java
+    groupId = 'org.json'
+    // artifactId = archivesBaseName
+    artifactId = 'json'
+    version = '1.4.0'
+  }
+}
+repositories {
+  maven {
+    name = "localRepo"
+    url = uri("${userHome}/.m2/repository")
+    // url = uri("${buildDir}/repo")
+    // ここをローカルやリモートの Maven リポジトリ URL に変更可能
+  }
+}}}
+
 project(':json-org') {
 description 'A reference implementation of a JSON package in Java.'
 version = '1.5.0'
 sourceCompatibility = '1.5'
-// sourceSets.main.java.srcDirs = ['src']
-javadoc {
-  options.source = "1.5"
+
+def copiedSrcDir = "$buildDir/generated/src"
+// sourceSets.main.java.srcDirs = [ '../json-org4/src', 'src' ]
+// ↑ 期待した振る舞いにならない
+
+sourceSets.main.java.srcDirs = [ copiedSrcDir ]
+
+task copySources(type: Copy) {
+  // doFirst { file("$copiedSrcDir").mkdirs() }
+  from '../json-org4/src'
+  into "$copiedSrcDir"
+  println "org4/src copy to $copiedSrcDir"
 }
+
+task copySources2(type: Copy) {
+  from '../json-org/src'
+  into "$copiedSrcDir"
+  println "src copy to $copiedSrcDir"
+}
+
+compileJava.dependsOn copySources
+copySources.dependsOn copySources2
+
 dependencies{
-  testCompile group: 'junit', name: 'junit', version: '4.5'
-}}
+  // implementation project(":json-org4")
+  testCompile group: 'junit', name: 'junit', version: '3.+'
+}
+publishing {
+publications {
+  mavenJava5(MavenPublication) {
+    from components.java
+    groupId = 'org.json'
+    // artifactId = archivesBaseName
+    artifactId = 'json'
+    version = '1.5.0'
+  }
+}
+repositories {
+  maven {
+    name = "localRepo"
+    url = uri("${userHome}/.m2/repository")
+    // url = uri("${buildDir}/repo")
+    // ここをローカルやリモートの Maven リポジトリ URL に変更可能
+  }
+}}}
 
 
